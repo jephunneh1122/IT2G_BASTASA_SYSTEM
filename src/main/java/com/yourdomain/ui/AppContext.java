@@ -1,6 +1,6 @@
 package com.yourdomain.ui;
 
-import com.yourdomain.dao.AuditLogDao;
+import com.yourdomain.dao.ActivityLogDao;
 import com.yourdomain.dao.CustomerDao;
 import com.yourdomain.dao.OrderDao;
 import com.yourdomain.dao.ProductDao;
@@ -18,7 +18,7 @@ public record AppContext(Scanner scanner,
                          CustomerDao customerDao,
                          ProductDao productDao,
                          OrderDao orderDao,
-                         AuditLogDao auditLogDao,
+                         ActivityLogDao activityLogDao,
                          AuditLogger logger,
                          ReportExporter exporter) {
 }

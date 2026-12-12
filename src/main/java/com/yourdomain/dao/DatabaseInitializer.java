@@ -75,11 +75,11 @@ public final class DatabaseInitializer {
 
     private static final String CREATE_LOGS = """
             CREATE TABLE IF NOT EXISTS activity_logs (
-                id        INTEGER PRIMARY KEY AUTOINCREMENT,
-                username  TEXT NOT NULL,
-                action    TEXT NOT NULL,
-                details   TEXT,
-                logged_at TEXT NOT NULL
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id     INTEGER NOT NULL,
+                action_type TEXT NOT NULL,
+                description TEXT,
+                timestamp   TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
             )
             """;
 
@@ -95,12 +95,42 @@ public final class DatabaseInitializer {
             stmt.execute(CREATE_PRODUCTS);
             stmt.execute(CREATE_ORDERS);
             stmt.execute(CREATE_SALES);
+            upgradeOldLogTable(conn, stmt);
             stmt.execute(CREATE_LOGS);
 
             seedDefaultAdmin(conn);
             seedSampleProducts(conn);
         } catch (SQLException e) {
             System.out.println("Database setup failed: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Older versions of this project stored logs by username. If such a table is found,
+     * it is rebuilt with the user_id columns and the old rows are copied over.
+     */
+    private static void upgradeOldLogTable(Connection conn, Statement stmt) throws SQLException {
+        boolean exists = false;
+        boolean hasUserId = false;
+        try (Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("PRAGMA table_info(activity_logs)")) {
+            while (rs.next()) {
+                exists = true;
+                if ("user_id".equals(rs.getString("name"))) {
+                    hasUserId = true;
+                }
+            }
+        }
+        if (exists && !hasUserId) {
+            stmt.execute("ALTER TABLE activity_logs RENAME TO activity_logs_old");
+            stmt.execute(CREATE_LOGS);
+            stmt.execute("""
+                    INSERT INTO activity_logs (user_id, action_type, description, timestamp)
+                    SELECT COALESCE((SELECT u.id FROM users u WHERE u.username = o.username), 0),
+                           o.action, o.details, o.logged_at
+                    FROM activity_logs_old o
+                    """);
+            stmt.execute("DROP TABLE activity_logs_old");
         }
     }
 

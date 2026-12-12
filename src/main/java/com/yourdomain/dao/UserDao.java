@@ -46,6 +46,20 @@ public class UserDao {
         }
     }
 
+    /** Returns the id of the account with this username, or 0 if there is none. */
+    public int findIdByUsername(String username) {
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT id FROM users WHERE username = ?")) {
+            ps.setString(1, username);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        } catch (SQLException e) {
+            System.out.println("Lookup error: " + e.getMessage());
+            return 0;
+        }
+    }
+
     public boolean usernameExists(String username) {
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(SQL_EXISTS)) {

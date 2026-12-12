@@ -61,7 +61,8 @@ public class Authentication {
         if (result.isEmpty()) {
             System.out.println("\nInvalid username or password.");
             if (!username.isEmpty()) {
-                ctx.logger().log(username, "LOGIN_FAILED", "Wrong username or password");
+                ctx.logger().log(ctx.userDao().findIdByUsername(username), "LOGIN_FAILED",
+                        "Failed login attempt for username '" + username + "'");
             }
             return;
         }
@@ -154,7 +155,8 @@ public class Authentication {
 
         if (ctx.userDao().register(username, password, role)) {
             System.out.println("\nAccount created! Status: PENDING (waiting for administrator approval).");
-            ctx.logger().log(username, "REGISTER", "New " + role + " account registered (PENDING)");
+            ctx.logger().log(ctx.userDao().findIdByUsername(username), "REGISTER",
+                    "New " + role + " account '" + username + "' registered (PENDING)");
         } else {
             System.out.println("\nRegistration failed.");
         }

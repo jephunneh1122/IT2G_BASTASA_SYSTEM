@@ -1,6 +1,6 @@
 package com.yourdomain;
 
-import com.yourdomain.dao.AuditLogDao;
+import com.yourdomain.dao.ActivityLogDao;
 import com.yourdomain.dao.CustomerDao;
 import com.yourdomain.dao.DatabaseInitializer;
 import com.yourdomain.dao.OrderDao;
@@ -29,12 +29,12 @@ public class Main {
         CustomerDao customerDao = new CustomerDao();
         ProductDao productDao = new ProductDao();
         OrderDao orderDao = new OrderDao();
-        AuditLogDao auditLogDao = new AuditLogDao();
-        AuditLogger logger = new AuditLogger(auditLogDao);
+        ActivityLogDao activityLogDao = new ActivityLogDao();
+        AuditLogger logger = new AuditLogger(activityLogDao);
         ReportExporter exporter = new ReportExporter();
 
         AppContext context = new AppContext(scanner, userDao, customerDao, productDao,
-                orderDao, auditLogDao, logger, exporter);
+                orderDao, activityLogDao, logger, exporter);
 
         // 3. Hand over to the login / registration / role routing handler
         new Authentication(context).start();

@@ -3,21 +3,21 @@ package com.yourdomain.dao;
 import com.yourdomain.model.User;
 
 /**
- * Small helper every menu uses to write to the User Activity Log.
+ * Small helper every menu uses to write to the activity_logs table.
  */
 public class AuditLogger {
 
-    private final AuditLogDao auditLogDao;
+    private final ActivityLogDao activityLogDao;
 
-    public AuditLogger(AuditLogDao auditLogDao) {
-        this.auditLogDao = auditLogDao;
+    public AuditLogger(ActivityLogDao activityLogDao) {
+        this.activityLogDao = activityLogDao;
     }
 
-    public void log(User user, String action, String details) {
-        auditLogDao.insert(user.username(), action, details);
+    public void log(User user, String actionType, String description) {
+        activityLogDao.logAction(user.id(), actionType, description);
     }
 
-    public void log(String username, String action, String details) {
-        auditLogDao.insert(username, action, details);
+    public void log(int userId, String actionType, String description) {
+        activityLogDao.logAction(userId, actionType, description);
     }
 }

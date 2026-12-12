@@ -23,13 +23,13 @@ src/main/java/com/yourdomain
 │   ├── DatabaseConnection    opens the SQLite connection
 │   ├── DatabaseInitializer   creates all tables (+ default admin and sample products)
 │   ├── UserDao               getAllUsers(), getPendingUsers(), approveUser(int), ...
-│   ├── CustomerDao / ProductDao / OrderDao / AuditLogDao
+│   ├── CustomerDao / ProductDao / OrderDao / ActivityLogDao
 │   └── AuditLogger, PasswordUtil
-├── model                     User, Customer, Product, WaterOrder, SaleRecord, LogEntry,
+├── model                     User, Customer, Product, WaterOrder, SaleRecord, ActivityLog,
 │                             DailyReport, ReportSection
 └── ui
     ├── Authentication        login, registration, role routing
-    ├── AdminMenu             users, approvals, deactivation, logs + access to all modules
+    ├── AdminMenu             users, approvals, deactivation, audit logs + access to all modules
     ├── StaffMenu             customers, orders, payments, stock updates
     ├── DeliveryMenu          assigned deliveries + delivery status updates
     ├── CustomerMenu / InventoryMenu / OrderMenu / ReportMenu
@@ -49,7 +49,7 @@ src/main/java/com/yourdomain
 | View delivery records | yes | yes | own only |
 | Update delivery status | via order status | via order status | yes |
 | Daily report + export (PDF / CSV / XLSX) | yes | | |
-| Activity logs | yes | | |
+| System audit logs (view all / filter by user ID / clear) | yes | | |
 
 ## Moving this into an existing git clone
 1. Delete the old source files in your clone (old `Main.java` and the old `dao`, `model`, `ui` folders).
@@ -57,3 +57,15 @@ src/main/java/com/yourdomain
 3. Make sure your clone's `pom.xml` has Java 17 and the `org.xerial:sqlite-jdbc` dependency.
 4. Copy `.gitignore` so `water_station.db`, `reports/` and `target/` are not committed.
 5. `git add -A`, `git commit -m "Add water refilling station system"`, `git push`.
+
+## Activity logging / audit trail
+
+Every critical action is saved to the `activity_logs` table (`id, user_id, action_type, description, timestamp`)
+through `ActivityLogDao.logAction(userId, actionType, description)`. The table is created automatically by
+`DatabaseInitializer`; an older username-based log table is upgraded automatically.
+
+Logged actions: `LOGIN`, `LOGOUT`, `LOGIN_FAILED`, `REGISTER`, `USER_APPROVED`, `USER_UPDATED`, `CUSTOMER_*`,
+`PRODUCT_ADDED`, `STOCK_UPDATED`, `PRICE_UPDATED`, `ORDER_CREATED`, `ORDER_STATUS_UPDATED`, `DELIVERY_ASSIGNED`,
+`DELIVERY_STATUS_UPDATED`, `PAYMENT_PROCESSED`, `ORDER_DELETED`, `REPORT_EXPORTED`, `LOGS_CLEARED`.
+
+Admin menu -> **[10] View System Audit Logs**: view all logs, filter by user ID, or clear all logs (asks for confirmation).

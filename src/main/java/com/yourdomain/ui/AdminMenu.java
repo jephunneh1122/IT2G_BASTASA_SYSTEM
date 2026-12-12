@@ -1,6 +1,6 @@
 package com.yourdomain.ui;
 
-import com.yourdomain.model.LogEntry;
+import com.yourdomain.model.ActivityLog;
 import com.yourdomain.model.User;
 
 import java.util.ArrayList;
@@ -38,7 +38,7 @@ public class AdminMenu {
             System.out.println("[7]  Manage Orders & Payments");
             System.out.println("[8]  View Delivery Records");
             System.out.println("[9]  Reports (View / Export)");
-            System.out.println("[10] View Activity Logs");
+            System.out.println("[10] View System Audit Logs");
             System.out.println("[0]  Logout");
             System.out.println(LINE);
             String choice = InputHelper.readLine(ctx.scanner(), "Enter choice: ");
@@ -53,7 +53,7 @@ public class AdminMenu {
                 case "7" -> new OrderMenu(ctx, currentUser).show();
                 case "8" -> OrderMenu.showDeliveryRecords(ctx);
                 case "9" -> new ReportMenu(ctx, currentUser).show();
-                case "10" -> viewActivityLogs();
+                case "10" -> auditLogMenu();
                 case "0" -> loggedIn = false;
                 default -> System.out.println("\nINVALID CHOICE: Please select a number from the menu.");
             }
@@ -105,7 +105,7 @@ public class AdminMenu {
             if (ctx.userDao().approveUser(targetId)) {
                 System.out.println("\nSUCCESS: Account '" + target.username() + "' is now APPROVED.");
                 ctx.logger().log(currentUser, "USER_APPROVED",
-                        "Approved account '" + target.username() + "' (" + target.role() + ")");
+                        "Admin [" + currentUser.id() + "] approved account for User ID " + targetId);
             } else {
                 System.out.println("\nFAILED: Could not approve the account.");
             }
@@ -144,7 +144,8 @@ public class AdminMenu {
             }
             if (ctx.userDao().deactivateUser(targetId)) {
                 System.out.println("\nSUCCESS: Account '" + target.username() + "' has been deactivated.");
-                ctx.logger().log(currentUser, "USER_DEACTIVATED", "Deactivated account '" + target.username() + "'");
+                ctx.logger().log(currentUser, "USER_UPDATED",
+                        "Admin [" + currentUser.id() + "] changed status of User " + targetId + " to INACTIVE");
             } else {
                 System.out.println("\nFAILED: Could not deactivate the account.");
             }
@@ -161,19 +162,69 @@ public class AdminMenu {
         return null;
     }
 
-    // ------------------------------------------------------------ ACTIVITY LOG
+    // ------------------------------------------------------------ AUDIT LOGS
 
-    private void viewActivityLogs() {
-        List<LogEntry> logs = ctx.auditLogDao().getRecent(100);
-        System.out.println("\n--- USER ACTIVITY LOG (latest 100) ---");
-        List<String[]> rows = new ArrayList<>();
-        for (LogEntry e : logs) {
-            rows.add(new String[]{String.valueOf(e.id()), e.loggedAt(), e.username(), e.action(), e.details()});
+    private static final String LOG_FORMAT = "%-5s | %-8s | %-18s | %-35s | %-20s%n";
+
+    private void auditLogMenu() {
+        while (true) {
+            System.out.println("\n--- SYSTEM AUDIT LOGS ---");
+            System.out.println("[1] View All System Logs");
+            System.out.println("[2] Filter Logs by User ID");
+            System.out.println("[3] Clear All Logs");
+            System.out.println("[0] Back");
+            String choice = InputHelper.readLine(ctx.scanner(), "Enter choice: ");
+
+            switch (choice) {
+                case "1" -> printLogTable(ctx.activityLogDao().getAllLogs());
+                case "2" -> {
+                    int userId = InputHelper.readInt(ctx.scanner(), "Enter User ID: ");
+                    printLogTable(ctx.activityLogDao().getLogsByUserId(userId));
+                }
+                case "3" -> clearLogs();
+                case "0" -> {
+                    return;
+                }
+                default -> System.out.println("\nINVALID CHOICE: Please select a number from the menu.");
+            }
         }
-        ConsoleTable.print(
-                new String[]{"ID", "TIMESTAMP", "USER", "ACTION", "DETAILS"},
-                new int[]{5, 19, 15, 24, 46},
-                rows);
+    }
+
+    private void clearLogs() {
+        if (!InputHelper.confirm(ctx.scanner(), "This permanently deletes ALL activity logs. Continue?")) {
+            System.out.println("Clear cancelled. No logs were deleted.");
+            return;
+        }
+        int removed = ctx.activityLogDao().clearAllLogs();
+        if (removed < 0) {
+            System.out.println("\nFAILED: Logs were not cleared.");
+            return;
+        }
+        System.out.println("\nSUCCESS: " + removed + " log entries cleared.");
+        // The clearing itself becomes the first entry of the fresh log.
+        ctx.logger().log(currentUser, "LOGS_CLEARED",
+                "Admin [" + currentUser.id() + "] cleared " + removed + " log entries");
+    }
+
+    private void printLogTable(List<ActivityLog> logs) {
+        String line = "-".repeat(5 + 8 + 18 + 35 + 20 + 12);
+        System.out.println();
+        System.out.println(line);
+        System.out.printf(LOG_FORMAT, "ID", "USER ID", "ACTION TYPE", "DESCRIPTION", "TIMESTAMP");
+        System.out.println(line);
+        if (logs.isEmpty()) {
+            System.out.println("No logs found.");
+        }
+        for (ActivityLog log : logs) {
+            System.out.printf(LOG_FORMAT,
+                    log.id(),
+                    log.userId(),
+                    ConsoleTable.fit(log.actionType(), 18),
+                    ConsoleTable.fit(log.description(), 35),
+                    ConsoleTable.fit(log.timestamp(), 20));
+        }
+        System.out.println(line);
+        System.out.println("Total Logs: " + logs.size());
     }
 
     // ------------------------------------------------------ TABLE RENDER HELPER
